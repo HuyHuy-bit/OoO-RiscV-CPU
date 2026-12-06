@@ -191,9 +191,16 @@ module l1_dcache #(parameter bit DATA_MACRO = 1'b1) (
   end
 
   l1_dcache_sram #(.USE_MACRO(DATA_MACRO)) u_data (
-    .clk_i, .csb0_i(sram_csb0), .web0_i(sram_web0), .wmask0_i(land_valid_q ? write_mask_i : 4'hf),
-    .addr0_i(sram_addr0), .din0_i(land_valid_q ? write_data_i : line_q[32*copy_word_q +: 32]), .dout0_o(sram_dout0),
-    .csb1_i(sram_csb1), .addr1_i(sram_addr1), .dout1_o(sram_dout1)
+    .clk_i    (clk_i),
+    .csb0_i   (sram_csb0),
+    .web0_i   (sram_web0),
+    .wmask0_i (land_valid_q ? write_mask_i : 4'hf),
+    .addr0_i  (sram_addr0),
+    .din0_i   (land_valid_q ? write_data_i : line_q[32*copy_word_q +: 32]),
+    .dout0_o  (sram_dout0),
+    .csb1_i   (sram_csb1),
+    .addr1_i  (sram_addr1),
+    .dout1_o  (sram_dout1)
   );
 
   // ============================================================================

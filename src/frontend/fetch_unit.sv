@@ -84,10 +84,22 @@ module fetch_unit (
   // BRANCH PREDICTION
   // ============================================================================
   branch_predictor predictor (
-    .clk_i, .rst_i, .pc_i(pc_o), .instruction_i(words), .target_i(ahead_target),
-    .taken_o(taken), .target_o(target), .take_i(take_i & {2{deliver}}),
-    .checkpoint_o(predict_checkpoint_o), .redirect_i, .repair_i, .repair_checkpoint_i,
-    .retire_i, .retire_cfi_i, .retire_pc_i, .retire_next_i
+    .clk_i               (clk_i),
+    .rst_i               (rst_i),
+    .pc_i                (pc_o),
+    .instruction_i       (words),
+    .target_i            (ahead_target),
+    .taken_o             (taken),
+    .target_o            (target),
+    .take_i              (take_i & {2{deliver}}),
+    .checkpoint_o        (predict_checkpoint_o),
+    .redirect_i          (redirect_i),
+    .repair_i            (repair_i),
+    .repair_checkpoint_i (repair_checkpoint_i),
+    .retire_i            (retire_i),
+    .retire_cfi_i        (retire_cfi_i),
+    .retire_pc_i         (retire_pc_i),
+    .retire_next_i       (retire_next_i)
   );
 
   // fetch delivery ends at the first predicted-taken lane.
@@ -193,14 +205,31 @@ module fetch_unit (
   wire hold = hold_q && !offered_q;
 
   l1_icache cache (
-    .clk_i, .rst_i, .invalidate_i, .lookup_valid_i(lookup), .lookup_line_i(pc_q[31:5]),
-    .prefetch_valid_i(offer), .prefetch_line_i(next_line), .prefetch_cancel_i(redirect_q),
-    .mem_request_ready_i(request_ready_i && !hold), .mem_response_valid_i(response_valid_i),
-    .mem_response_i(response_i), .hit_valid_o(ic_hit), .hit_data_o(ic_hit_data), .miss_o(ic_miss),
-    .fill_valid_o(ic_fill), .fill_data_o(ic_fill_data), .fill_fault_o(ic_fill_fault), .fill_line_o(ic_fill_line),
-    .prefetch_ready_o(ic_prefetch_ready), .prefetch_hit_o(ic_prefetch_hit), .busy_o(ic_busy), .fatal_o(ic_fatal),
-    .mem_request_valid_o(cache_request_valid), .mem_request_o(request_o),
-    .mem_response_ready_o(ic_response_ready)
+    .clk_i                (clk_i),
+    .rst_i                (rst_i),
+    .invalidate_i         (invalidate_i),
+    .lookup_valid_i       (lookup),
+    .lookup_line_i        (pc_q[31:5]),
+    .prefetch_valid_i     (offer),
+    .prefetch_line_i      (next_line),
+    .prefetch_cancel_i    (redirect_q),
+    .mem_request_ready_i  (request_ready_i && !hold),
+    .mem_response_valid_i (response_valid_i),
+    .mem_response_i       (response_i),
+    .hit_valid_o          (ic_hit),
+    .hit_data_o           (ic_hit_data),
+    .miss_o               (ic_miss),
+    .fill_valid_o         (ic_fill),
+    .fill_data_o          (ic_fill_data),
+    .fill_fault_o         (ic_fill_fault),
+    .fill_line_o          (ic_fill_line),
+    .prefetch_ready_o     (ic_prefetch_ready),
+    .prefetch_hit_o       (ic_prefetch_hit),
+    .busy_o               (ic_busy),
+    .fatal_o              (ic_fatal),
+    .mem_request_valid_o  (cache_request_valid),
+    .mem_request_o        (request_o),
+    .mem_response_ready_o (ic_response_ready)
   );
 
   assign request_valid_o  = active && cache_request_valid && !hold;

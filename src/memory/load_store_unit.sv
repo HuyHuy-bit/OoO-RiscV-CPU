@@ -93,9 +93,18 @@ module load_store_unit (
   ls_desc_t agu_desc;
 
   load_store_prepare agu (
-    .clk_i, .rst_i, .flush_i, .launch_i(issue_i), .ready_o(unused_ready),
-    .id_i(issue_id_i), .instruction_i(issue_instruction_i), .source1_i, .source2_i,
-    .valid_o(generated), .take_i(generated), .desc_o(agu_desc)
+    .clk_i         (clk_i),
+    .rst_i         (rst_i),
+    .flush_i       (flush_i),
+    .launch_i      (issue_i),
+    .ready_o       (unused_ready),
+    .id_i          (issue_id_i),
+    .instruction_i (issue_instruction_i),
+    .source1_i     (source1_i),
+    .source2_i     (source2_i),
+    .valid_o       (generated),
+    .take_i        (generated),
+    .desc_o        (agu_desc)
   );
   wire unused_agu = ^{unused_ready, agu_desc.uncached, agu_desc.fault, agu_desc.cause};
 
@@ -183,22 +192,42 @@ module load_store_unit (
   wire [SB_N-1:0][3:0]  sb_mask;
 
   load_store_queue queues (
-    .clk_i, .rst_i, .flush_i, .head_slot_i(head),
-    .allocate_load_i(allocate_valid_i && allocate_memory_i && !allocate_store_i),
-    .allocate_store_i(allocate_valid_i && allocate_memory_i && allocate_store_i),
-    .allocate_i(allocate_i[0] && allocate_memory_i), .allocate_id_i(allocate_id_i[0]),
-    .allocate_ready_o,
-    .retire_i, .retire_id_i(head_id_i),
-    .recover_i, .recover_slot_i,
-    .address_i(generated), .address_id_i(agu_desc.id), .address_value_i(agu_desc.address),
-    .address_mask_i(agu_desc.byte_mask), .address_size_i(agu_desc.size),
-    .address_unsigned_i(agu_desc.load_unsigned), .address_early_i(!agu_desc.head_only),
-    .data_i(generated && agu_desc.store), .data_id_i(agu_desc.id), .data_value_i(agu_desc.write_data),
-    .committed_valid_i(sb_valid), .committed_address_i(sb_address), .committed_data_i(sb_data),
-    .committed_mask_i(sb_mask),
-    .load_valid_o(lsq_valid), .load_id_o(lsq_id), .load_address_o(lsq_address), .load_size_o(lsq_size),
-    .load_unsigned_o(lsq_unsigned), .forward_mask_o(forward_mask), .memory_mask_o(memory_mask),
-    .result_o(forward_result), .load_take_i(launch)
+    .clk_i               (clk_i),
+    .rst_i               (rst_i),
+    .flush_i             (flush_i),
+    .head_slot_i         (head),
+    .allocate_load_i     (allocate_valid_i && allocate_memory_i && !allocate_store_i),
+    .allocate_store_i    (allocate_valid_i && allocate_memory_i && allocate_store_i),
+    .allocate_i          (allocate_i[0] && allocate_memory_i),
+    .allocate_id_i       (allocate_id_i[0]),
+    .allocate_ready_o    (allocate_ready_o),
+    .retire_i            (retire_i),
+    .retire_id_i         (head_id_i),
+    .recover_i           (recover_i),
+    .recover_slot_i      (recover_slot_i),
+    .address_i           (generated),
+    .address_id_i        (agu_desc.id),
+    .address_value_i     (agu_desc.address),
+    .address_mask_i      (agu_desc.byte_mask),
+    .address_size_i      (agu_desc.size),
+    .address_unsigned_i  (agu_desc.load_unsigned),
+    .address_early_i     (!agu_desc.head_only),
+    .data_i              (generated && agu_desc.store),
+    .data_id_i           (agu_desc.id),
+    .data_value_i        (agu_desc.write_data),
+    .committed_valid_i   (sb_valid),
+    .committed_address_i (sb_address),
+    .committed_data_i    (sb_data),
+    .committed_mask_i    (sb_mask),
+    .load_valid_o        (lsq_valid),
+    .load_id_o           (lsq_id),
+    .load_address_o      (lsq_address),
+    .load_size_o         (lsq_size),
+    .load_unsigned_o     (lsq_unsigned),
+    .forward_mask_o      (forward_mask),
+    .memory_mask_o       (memory_mask),
+    .result_o            (forward_result),
+    .load_take_i         (launch)
   );
 
   // ============================================================================
@@ -235,24 +264,53 @@ module load_store_unit (
   assign store_buffer_pending_o = !stores_drained;
 
   store_buffer #(.DEPTH(SB_N)) buffer (
-    .clk_i, .rst_i, .push_i(committed_valid_i), .push_address_i(committed_address_i),
-    .push_data_i(committed_data_i), .push_mask_i(committed_mask_i), .drain_done_i(sb_write_done),
-    .push_ready_o(sb_ready), .drain_valid_o(sb_drain), .drain_address_o(sb_write_address),
-    .drain_data_o(sb_write_data), .drain_mask_o(sb_write_mask), .empty_o(stores_drained),
-    .entry_valid_o(sb_valid), .entry_address_o(sb_address), .entry_data_o(sb_data),
-    .entry_mask_o(sb_mask)
+    .clk_i           (clk_i),
+    .rst_i           (rst_i),
+    .push_i          (committed_valid_i),
+    .push_address_i  (committed_address_i),
+    .push_data_i     (committed_data_i),
+    .push_mask_i     (committed_mask_i),
+    .drain_done_i    (sb_write_done),
+    .push_ready_o    (sb_ready),
+    .drain_valid_o   (sb_drain),
+    .drain_address_o (sb_write_address),
+    .drain_data_o    (sb_write_data),
+    .drain_mask_o    (sb_write_mask),
+    .empty_o         (stores_drained),
+    .entry_valid_o   (sb_valid),
+    .entry_address_o (sb_address),
+    .entry_data_o    (sb_data),
+    .entry_mask_o    (sb_mask)
   );
 
   l1_dcache dcache (
-    .clk_i, .rst_i, .kill_i(kill_q),
-    .load_valid_i(launch_memory), .load_id_i(dc_tag_q), .load_address_i(lsq_address), .load_size_i(lsq_size),
-    .load_unsigned_i(lsq_unsigned),
-    .write_valid_i(sb_drain), .write_address_i(sb_write_address), .write_data_i(sb_write_data),
-    .write_mask_i(sb_write_mask), .clean_i,
-    .mem_request_ready_i(early_request_ready), .mem_response_valid_i(early_response_valid), .mem_response_i(response_i),
-    .load_ready_o(dc_ready), .response_valid_o(dc_response), .response_id_o(dc_tag), .response_data_o(dc_data),
-    .write_done_o(sb_write_done), .clean_done_o, .busy_o(dc_busy), .fatal_o,
-    .mem_request_valid_o(early_request_valid), .mem_request_o(early_request), .mem_response_ready_o(early_response_ready)
+    .clk_i                (clk_i),
+    .rst_i                (rst_i),
+    .kill_i               (kill_q),
+    .load_valid_i         (launch_memory),
+    .load_id_i            (dc_tag_q),
+    .load_address_i       (lsq_address),
+    .load_size_i          (lsq_size),
+    .load_unsigned_i      (lsq_unsigned),
+    .write_valid_i        (sb_drain),
+    .write_address_i      (sb_write_address),
+    .write_data_i         (sb_write_data),
+    .write_mask_i         (sb_write_mask),
+    .clean_i              (clean_i),
+    .mem_request_ready_i  (early_request_ready),
+    .mem_response_valid_i (early_response_valid),
+    .mem_response_i       (response_i),
+    .load_ready_o         (dc_ready),
+    .response_valid_o     (dc_response),
+    .response_id_o        (dc_tag),
+    .response_data_o      (dc_data),
+    .write_done_o         (sb_write_done),
+    .clean_done_o         (clean_done_o),
+    .busy_o               (dc_busy),
+    .fatal_o              (fatal_o),
+    .mem_request_valid_o  (early_request_valid),
+    .mem_request_o        (early_request),
+    .mem_response_ready_o (early_response_ready)
   );
 
   always_ff @(posedge clk_i) begin

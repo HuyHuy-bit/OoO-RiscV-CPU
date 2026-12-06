@@ -43,11 +43,20 @@ module control_flow_pipeline (
   logic pending_q, cfi_q, resolved_q, done_q;
   complete_t built;
 
-  decoder decode (.instruction_i, .decoded_o(decoded));
+  decoder decode (
+    .instruction_i (instruction_i),
+    .decoded_o     (decoded)
+  );
   execute_unit execute (
-    .op_i(decoded.op), .funct3_i(decoded.funct3), .alternate_i(decoded.alternate),
-    .immediate_alu_i(decoded.immediate_alu), .immediate_i(decoded.immediate),
-    .pc_i, .source1_i, .source2_i, .result_o(alu_result)
+    .op_i            (decoded.op),
+    .funct3_i        (decoded.funct3),
+    .alternate_i     (decoded.alternate),
+    .immediate_alu_i (decoded.immediate_alu),
+    .immediate_i     (decoded.immediate),
+    .pc_i            (pc_i),
+    .source1_i       (source1_i),
+    .source2_i       (source2_i),
+    .result_o        (alu_result)
   );
 
   wire unused_decoded = ^{decoded.rs2, decoded.csr, decoded.zimm};

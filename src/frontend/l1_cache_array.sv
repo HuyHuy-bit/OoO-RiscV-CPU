@@ -31,7 +31,11 @@ module l1_cache_array_gate (
   output wire gclk_o
 );
 `ifdef L1_CACHE_GATE_CELL
-  `L1_CACHE_GATE u_gate (.CLK(clk_i), .GATE(enable_i), .GCLK(gclk_o));
+  `L1_CACHE_GATE u_gate (
+    .CLK  (clk_i),
+    .GATE (enable_i),
+    .GCLK (gclk_o)
+  );
 `else
   // latch the enable while the clock is low to prevent gated-clock glitches.
   logic enable_q;
@@ -79,7 +83,11 @@ module l1_cache_array #(
       logic [TAG_BITS-1:0] entry_tag_q;
       logic [255:0]        entry_line_q;
 
-      l1_cache_array_gate u_gate (.clk_i(clk_i), .enable_i(entry_write), .gclk_o(entry_gclk));
+      l1_cache_array_gate u_gate (
+        .clk_i    (clk_i),
+        .enable_i (entry_write),
+        .gclk_o   (entry_gclk)
+      );
       always_ff @(posedge entry_gclk) begin
         entry_tag_q  <= write_tag_value_i;
         entry_line_q <= write_data_i;

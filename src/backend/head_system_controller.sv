@@ -59,7 +59,10 @@ module head_system_controller (
   typedef enum logic [1:0] {CLEAN_IDLE, CLEAN_PULSE, CLEAN_WAIT, CLEAN_DONE} clean_e;
   clean_e clean_q;
 
-  decoder decode (.instruction_i, .decoded_o(decoded));
+  decoder decode (
+    .instruction_i (instruction_i),
+    .decoded_o     (decoded)
+  );
 
   wire system_head    = system_valid_i && head_valid_i && system_id_i == head_id_i;
   wire fence_i_head   = system_head && decoded.op == OP_FENCE_I;
@@ -126,14 +129,26 @@ module head_system_controller (
   // MACHINE-MODE CSR STATE
   // ============================================================================
   csr_unit state_bank (
-    .clk_i, .rst_i, .cancel_i,
-    .retire_count_i(2'($countones(retire_accept_i & ~{1'b0, serial_accept_i}))),
-    .request_valid_i(request), .request_ready_o(request_ready),
-    .decoded_i(decoded), .source_i, .pc_i(fault_valid_i ? fault_i.pc : head_pc_i),
-    .trap_i(fault_valid_i), .cause_i(fault_i.cause), .trap_value_i(fault_i.value),
-    .response_valid_o(response_valid), .response_ready_i(accepted_serial || accepted_illegal || accepted_trap),
-    .accept_o(csr_accept), .retired_o(csr_retired), .trap_accept_o(csr_trap),
-    .legal_o(legal), .value_o(value), .next_pc_o(next_pc)
+    .clk_i            (clk_i),
+    .rst_i            (rst_i),
+    .cancel_i         (cancel_i),
+    .retire_count_i   (2'($countones(retire_accept_i & ~{1'b0, serial_accept_i}))),
+    .request_valid_i  (request),
+    .request_ready_o  (request_ready),
+    .decoded_i        (decoded),
+    .source_i         (source_i),
+    .pc_i             (fault_valid_i ? fault_i.pc : head_pc_i),
+    .trap_i           (fault_valid_i),
+    .cause_i          (fault_i.cause),
+    .trap_value_i     (fault_i.value),
+    .response_valid_o (response_valid),
+    .response_ready_i (accepted_serial || accepted_illegal || accepted_trap),
+    .accept_o         (csr_accept),
+    .retired_o        (csr_retired),
+    .trap_accept_o    (csr_trap),
+    .legal_o          (legal),
+    .value_o          (value),
+    .next_pc_o        (next_pc)
   );
 
   // ============================================================================

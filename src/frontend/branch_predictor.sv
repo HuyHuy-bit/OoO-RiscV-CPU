@@ -48,12 +48,15 @@ module branch_predictor (
   end
 
   tage_predictor direction (
-    .clk_i, .rst_i,
-    .lookup_pc_i({pc_i[1][17:2], pc_i[0][17:2]}), .lookup_history_i(ghr_q),
-    .lookup_taken_o(tage_taken),
-    .update_valid_i(update), .update_taken_i(outcome),
-    .update_pc_i({retire_pc_i[1][17:2], retire_pc_i[0][17:2]}),
-    .update_history_i(train_history)
+    .clk_i            (clk_i),
+    .rst_i            (rst_i),
+    .lookup_pc_i      ({pc_i[1][17:2], pc_i[0][17:2]}),
+    .lookup_history_i (ghr_q),
+    .lookup_taken_o   (tage_taken),
+    .update_valid_i   (update),
+    .update_taken_i   (outcome),
+    .update_pc_i      ({retire_pc_i[1][17:2], retire_pc_i[0][17:2]}),
+    .update_history_i (train_history)
   );
 
   // ============================================================================

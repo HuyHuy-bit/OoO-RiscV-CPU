@@ -28,11 +28,20 @@ module alu_pipeline (
   wire [31:0] result;
   logic       pending_q;
 
-  decoder decode (.instruction_i, .decoded_o(decoded));
+  decoder decode (
+    .instruction_i (instruction_i),
+    .decoded_o     (decoded)
+  );
   execute_unit execute (
-    .op_i(decoded.op), .funct3_i(decoded.funct3), .alternate_i(decoded.alternate),
-    .immediate_alu_i(decoded.immediate_alu), .immediate_i(decoded.immediate),
-    .pc_i, .source1_i, .source2_i, .result_o(result)
+    .op_i            (decoded.op),
+    .funct3_i        (decoded.funct3),
+    .alternate_i     (decoded.alternate),
+    .immediate_alu_i (decoded.immediate_alu),
+    .immediate_i     (decoded.immediate),
+    .pc_i            (pc_i),
+    .source1_i       (source1_i),
+    .source2_i       (source2_i),
+    .result_o        (result)
   );
 
   wire unused_decoded = ^{decoded.rs1, decoded.rs2, decoded.csr, decoded.zimm};

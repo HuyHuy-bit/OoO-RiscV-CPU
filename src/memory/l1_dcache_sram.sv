@@ -55,8 +55,17 @@ module l1_dcache_sram #(
   if (USE_MACRO && SYNTH_MACRO) begin : g_macro
 `ifdef L1_DCACHE_SRAM_MACRO
     sky130_sram_1kbyte_1rw1r_32x256_8 u_macro (
-      .clk0(clk_i), .csb0(csb0_i), .web0(web0_i), .wmask0(wmask0_i), .addr0(addr0_i), .din0(din0_i),
-      .dout0(dout0_o), .clk1(clk_i), .csb1(csb1_i), .addr1(addr1_i), .dout1(dout1_o)
+      .clk0   (clk_i),
+      .csb0   (csb0_i),
+      .web0   (web0_i),
+      .wmask0 (wmask0_i),
+      .addr0  (addr0_i),
+      .din0   (din0_i),
+      .dout0  (dout0_o),
+      .clk1   (clk_i),
+      .csb1   (csb1_i),
+      .addr1  (addr1_i),
+      .dout1  (dout1_o)
     );
 `endif
   end else begin : g_model

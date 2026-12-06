@@ -99,10 +99,15 @@ module l1_icache #(parameter int SETS = 16) (
   wire install_way = !valid_q[mshr_set][0] ? 1'b0 : !valid_q[mshr_set][1] ? 1'b1 : lru_q[mshr_set];
 
   l1_cache_array #(.SETS(SETS), .WAYS(WAYS), .TAG_BITS(TAG_BITS)) u_array (
-    .clk_i, .read_set_i(read_line[INDEX_BITS-1:0]),
-    .write_i(install_go), .write_set_i(mshr_set), .write_way_i(install_way),
-    .write_tag_value_i(mshr_line_q[26 -: TAG_BITS]), .write_data_i(line_q),
-    .read_tag_o(read_tag), .read_data_o(read_data)
+    .clk_i             (clk_i),
+    .read_set_i        (read_line[INDEX_BITS-1:0]),
+    .write_i           (install_go),
+    .write_set_i       (mshr_set),
+    .write_way_i       (install_way),
+    .write_tag_value_i (mshr_line_q[26 -: TAG_BITS]),
+    .write_data_i      (line_q),
+    .read_tag_o        (read_tag),
+    .read_data_o       (read_data)
   );
 
   // ============================================================================

@@ -136,15 +136,28 @@ module load_store_queue (
 
   wire stall;
   store_forward #(.SB_N(SB_N), .SQ_N(SQ_N)) selector (
-    .head_slot_i, .sq_head_i(sq_head_q),
-    .load_valid_i(pick_found_q), .load_slot_i(lq_id_q[pick_q][ROB_W-1:0]),
-    .load_address_i(lq_address_q[pick_q]), .load_size_i(lq_size_q[pick_q]),
-    .load_unsigned_i(lq_unsigned_q[pick_q]),
-    .sb_valid_i(committed_valid_i), .sb_address_i(committed_address_i),
-    .sb_data_i(committed_data_i), .sb_mask_i(committed_mask_i),
-    .sq_valid_i(sq_live), .sq_address_ready_i(sq_ready_q), .sq_data_ready_i(sq_data_ready_q),
-    .sq_slot_i(sq_slot), .sq_address_i(sq_address_q), .sq_data_i(sq_data_q), .sq_mask_i(sq_mask_q),
-    .stall_o(stall), .forward_mask_o, .memory_mask_o, .result_o
+    .head_slot_i        (head_slot_i),
+    .sq_head_i          (sq_head_q),
+    .load_valid_i       (pick_found_q),
+    .load_slot_i        (lq_id_q[pick_q][ROB_W-1:0]),
+    .load_address_i     (lq_address_q[pick_q]),
+    .load_size_i        (lq_size_q[pick_q]),
+    .load_unsigned_i    (lq_unsigned_q[pick_q]),
+    .sb_valid_i         (committed_valid_i),
+    .sb_address_i       (committed_address_i),
+    .sb_data_i          (committed_data_i),
+    .sb_mask_i          (committed_mask_i),
+    .sq_valid_i         (sq_live),
+    .sq_address_ready_i (sq_ready_q),
+    .sq_data_ready_i    (sq_data_ready_q),
+    .sq_slot_i          (sq_slot),
+    .sq_address_i       (sq_address_q),
+    .sq_data_i          (sq_data_q),
+    .sq_mask_i          (sq_mask_q),
+    .stall_o            (stall),
+    .forward_mask_o     (forward_mask_o),
+    .memory_mask_o      (memory_mask_o),
+    .result_o           (result_o)
   );
 
   assign load_valid_o    = !blocked && pick_found_q && !stall;

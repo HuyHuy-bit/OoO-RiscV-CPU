@@ -208,9 +208,18 @@ module head_memory_controller (
   // ADDRESS PREPARATION SUBMODULE
   // ============================================================================
   load_store_prepare preparation (
-    .clk_i, .rst_i, .flush_i(cancel), .launch_i(prepare), .ready_o(prepare_ready),
-    .id_i(memory_id_i), .instruction_i, .source1_i, .source2_i,
-    .valid_o(prepared), .take_i(release_owner), .desc_o(prep_desc)
+    .clk_i         (clk_i),
+    .rst_i         (rst_i),
+    .flush_i       (cancel),
+    .launch_i      (prepare),
+    .ready_o       (prepare_ready),
+    .id_i          (memory_id_i),
+    .instruction_i (instruction_i),
+    .source1_i     (source1_i),
+    .source2_i     (source2_i),
+    .valid_o       (prepared),
+    .take_i        (release_owner),
+    .desc_o        (prep_desc)
   );
 
   // ============================================================================
