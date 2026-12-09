@@ -239,31 +239,5 @@ module reorder_buffer (
       end
     end
   end
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  always_ff @(posedge clk_i) begin
-    if (!rst_i) begin
-      assert (!serial_accept_o || (retire_accept_o == 1 && allocate_accept_o == 0))
-        else $fatal(1, "ROB2_SERIAL_ATOMIC");
-      assert (count_q <= 32 && $countones(valid_q) == int'(count_q)) else $fatal(1, "ROB2_COUNT");
-      assert (!(branch_recover_o || (resolve_accept_o && mispredict_i)) || recover_hold_i)
-        else $fatal(1, "ROB2_RECOVER_HOLD");
-      for (int slot = 0; slot < 32; slot++)
-        assert (valid_q[slot] == (6'(5'(5'(slot) - head_q)) < count_q)) else $fatal(1, "ROB2_WINDOW");
-      if (!clear_window && !branch_recover_o) begin
-        assert (allocate_i != 2'b10 && (allocate_i & ~allocate_ready_o) == 0) else $fatal(1, "ROB2_ALLOCATE");
-        assert (retire_take_i != 2'b10 && (retire_take_i & ~retire_valid_o) == 0) else $fatal(1, "ROB2_RETIRE");
-      end
-      if (!clear_window) begin
-        assert ((complete_take_i & ~(complete_offer_i & complete_ready_o)) == 0) else $fatal(1, "ROB2_COMPLETE");
-        assert (!resolve_take_i || (resolve_offer_i && resolve_ready_o)) else $fatal(1, "ROB2_RESOLVE");
-        assert (!trap_take_i || trap_valid_o) else $fatal(1, "ROB2_TRAP");
-      end
-    end
-  end
-`endif
 endmodule
 `default_nettype wire

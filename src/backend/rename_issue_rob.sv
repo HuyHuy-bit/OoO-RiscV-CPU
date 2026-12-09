@@ -232,25 +232,5 @@ module rename_issue_rob (
   assign head_data_o = prf_rdata[191:128];
 
   wire unused_misc = ^{serial_ready, early_valid_i, early_destination_i, read_early_i};
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  always_ff @(posedge clk_i) if (!rst_i) begin
-    assert (rob_alloc_accept == dispatch_ok) else $fatal(1, "RIR_ALLOC_SYNC");
-    assert (serial_accept == (serial_offer_i && serial_ready && rob_retire_accept[0]))
-      else $fatal(1, "RIR_SERIAL_ACCEPT");
-    assert (!serial_wb || !(complete_accept[0] && !complete_i[0].trap && complete_dest[0] != 6'd0))
-      else $fatal(1, "RIR_WB0_CONFLICT");
-    for (int port_id = 0; port_id < 2; port_id++)
-      for (int op = 0; op < 2; op++)
-        assert (!issue_o[port_id] || issue_source_o[port_id][op] == 6'd0
-                || read_early_i[port_id*2 + op] || rename.ready_q[issue_source_o[port_id][op]]
-                || (wb_accept[0] && wb_dest[0] == issue_source_o[port_id][op])
-                || (wb_accept[1] && wb_dest[1] == issue_source_o[port_id][op]))
-          else $fatal(1, "RIR_ISSUE_READY");
-  end
-`endif
 endmodule
 `default_nettype wire

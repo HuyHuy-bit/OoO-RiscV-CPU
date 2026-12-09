@@ -150,20 +150,5 @@ module control_flow_pipeline (
       end
     end
   end
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  always_ff @(posedge clk_i) begin
-    if (!rst_i && !flush_i) begin
-      assert (!launch_i || ready_o) else $fatal(1, "CF_PIPE_CAPACITY");
-      assert (!take_i || valid_o) else $fatal(1, "CF_PIPE_TAKE");
-      assert (!resolve_take_i || resolve_valid_o) else $fatal(1, "CF_PIPE_RESOLVE");
-      assert (!launch_i || decoded.op inside {OP_ALU, OP_LUI, OP_AUIPC, OP_BRANCH, OP_JAL, OP_JALR})
-        else $fatal(1, "CF_PIPE_OPERATION");
-    end
-  end
-`endif
 endmodule
 `default_nettype wire

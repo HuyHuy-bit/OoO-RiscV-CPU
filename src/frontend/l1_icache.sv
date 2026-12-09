@@ -182,14 +182,5 @@ module l1_icache #(parameter int SETS = 16) (
       endcase
     end
   end
-
-  // ============================================================================
-  // DIAGNOSTICS
-  // ============================================================================
-`ifndef SYNTHESIS
-  always_ff @(posedge clk_i)
-    if (!rst_i && !fatal_q && malformed)
-      $display("IC_PROTOCOL status=%0d id=%0d", mem_response_i.status, mem_response_i.transaction_id);
-`endif
 endmodule
 `default_nettype wire

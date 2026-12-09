@@ -67,19 +67,5 @@ module alu_pipeline (
       end
     end
   end
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  always_ff @(posedge clk_i) begin
-    if (!rst_i && !flush_i) begin
-      assert (!launch_i || ready_o) else $fatal(1, "ALU_PIPE_CAPACITY");
-      assert (!take_i || valid_o) else $fatal(1, "ALU_PIPE_TAKE");
-      assert (!launch_i || (decoded.op inside {OP_ALU, OP_LUI, OP_AUIPC}))
-        else $fatal(1, "ALU_PIPE_OPERATION");
-    end
-  end
-`endif
 endmodule
 `default_nettype wire

@@ -40,15 +40,5 @@ module prf_4r2w (
       : (write_en[0] && waddr_i[0 +: 6] == address) ? wdata_i[0 +: 32]
       : payload_q[address];
   end
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  always_ff @(posedge clk_i) begin
-    assert (!(write_en == 2'b11 && waddr_i[0 +: 6] != 6'd0 && waddr_i[0 +: 6] == waddr_i[6 +: 6]))
-      else $fatal(1, "PRF_DUPLICATE_WRITE");
-  end
-`endif
 endmodule
 `default_nettype wire

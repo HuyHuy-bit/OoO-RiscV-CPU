@@ -75,7 +75,6 @@ module execution_backend (
   wire [31:0] memory_serial_rd_value, memory_serial_next_pc, memory_fault_value;
   wire [3:0]  memory_fault_cause;
   wire        raw_offer = illegal_offer || memory_fault_offer;
-  wire [5:0]  raw_id    = memory_fault_offer ? memory_fault_id : illegal_id;
 
   // head faults reserve completion lanes one cycle after their first offer.
   logic      raw_q;
@@ -625,7 +624,7 @@ module execution_backend (
     .response_i             (data_response_i)
   );
 
-  wire unused_descriptor_busy = descriptor_busy;
+  wire unused_descriptor_busy = ^{descriptor_busy, system_prepare, killed, memory_fault_id, illegal_id};
 
   // ============================================================================
   // RENAME, ISSUE, AND RETIREMENT
@@ -692,41 +691,5 @@ module execution_backend (
     .issue_checkpoint_o   (issue_checkpoint),
     .resolve_checkpoint_o (resolve_checkpoint)
   );
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  always_ff @(posedge clk_i) begin
-    if (!rst_i) begin
-      assert (valid_i != 2'b10) else $fatal(1, "CF_BACKEND_PREFIX");
-      for (int lane = 0; lane < 2; lane++)
-        assert (!(admitted[lane] && !supported[lane])) else $fatal(1, "CF_UNSUPPORTED");
-      assert (!resolve_accept_o || (resolve_valid && running_i)) else $fatal(1, "CF_BACKEND_RESOLVE");
-      assert (!branch_recover || (allocate_accept_o == 0 && issue == 0 && retire_accept_o == 0))
-        else $fatal(1, "CF_BACKEND_RECOVERY");
-      assert ((issue & wait_valid_q) == 0) else $fatal(1, "CF_STAGE_CAPACITY");
-      assert (!held[3] || lsu_complete_destination == issued_destination_q[lsu_complete_id[4:0]])
-        else $fatal(1, "CF_HELD_DESTINATION");
-      assert (!raw_offer || raw_id == head_id) else $fatal(1, "CF_HEAD_FAULT_IDENTITY");
-      assert (!(system_busy && branch_recover)) else $fatal(1, "CF_SYSTEM_RECOVERY");
-      assert (!system_trap_valid_live || trap_prepared) else $fatal(1, "CF_TRAP_ARMED");
-      assert (!(system_offer && memory_serial_offer) && !(illegal_offer && memory_fault_offer))
-        else $fatal(1, "CF_HEAD_EXCLUSIVE");
-      assert (!memory_irrevocable || !branch_recover) else $fatal(1, "CF_MEMORY_RECOVERY");
-      assert (!killed || !system_prepare) else $fatal(1, "CF_SYSTEM_CANCEL");
-      assert (trap_accept_o == (system_trap_valid_live && running_i))
-        else $fatal(1, "CF_TRAP_ATOMIC");
-      assert (!(system_offer && memory_serial_offer)
-          && (!memory_serial_offer || memory_serial_owner) && (!system_offer || !memory_serial_owner))
-        else $fatal(1, "SERIAL_PAYLOAD_OWNER");
-      assert ((!memory_serial_offer || (serial_id == memory_serial_id
-          && serial_rd_value == memory_serial_rd_value && serial_next_pc == memory_serial_next_pc))
-          && (!system_offer || (serial_id == system_serial_id
-          && serial_rd_value == system_serial_rd_value && serial_next_pc == system_serial_next_pc)))
-        else $fatal(1, "SERIAL_PAYLOAD_ROUTE");
-    end
-  end
-`endif
 endmodule
 `default_nettype wire

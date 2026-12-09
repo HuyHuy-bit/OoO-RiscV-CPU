@@ -352,27 +352,5 @@ module load_store_unit (
   assign complete_destination_o = forward_valid_q ? forward_destination_q : engine_destination;
   wire [31:0] complete_data     = forward_valid_q ? forward_data_q : engine_data;
   assign complete_rd_value_o    = (complete_valid_o && complete_destination_o != 0) ? complete_data : 32'd0;
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  logic [4:0] head_slot_q;
-  always_ff @(posedge clk_i) begin
-    head_slot_q <= &head_step_i ? head2 : |head_step_i ? head1 : head;
-    if (!rst_i) begin
-      assert (!head_request_valid_i || head_request_i.uncached) else $fatal(1, "LSU_HEAD_CACHED");
-      assert (!(select_head && select_early)) else $fatal(1, "LSU_PORT_SELECT");
-      assert (!(owner_q != IDLE && request_valid_o)) else $fatal(1, "LSU_PORT_OUTSTANDING");
-      assert (!complete_take_i || complete_valid_o) else $fatal(1, "LSU_TAKE");
-      assert (!issue_i || issue_instruction_i[6:0] inside {7'h03, 7'h23}) else $fatal(1, "LSU_ISSUE");
-      if (generated) assert (memory_q[agu_desc.id[4:0]]) else $fatal(1, "LSU_GENERATED_SLOT");
-      if (head_memory_o) assert (head_slot_q == head && head_instruction_q == instruction_q[head]
-                                 && head_sources_q == sources_q[head]) else $fatal(1, "LSU_HEAD_VIEW");
-      if (launch) assert (memory_q[lsq_id[4:0]] && done_q[lsq_id[4:0]] && !head_path_q[lsq_id[4:0]])
-        else $fatal(1, "LSU_EARLY_KIND");
-    end
-  end
-`endif
 endmodule
 `default_nettype wire

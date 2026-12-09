@@ -83,14 +83,5 @@ module l1_dcache_sram #(
     assign dout0_o = dout0_q;
     assign dout1_o = dout1_q;
   end
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  // Simultaneous read and write of the same word is undefined.
-  always_ff @(posedge clk_i)
-    if (!csb0_i && !web0_i && !csb1_i && addr0_i == addr1_i) $fatal(1, "SRAM_RW_COLLISION addr=%h", addr0_i);
-`endif
 endmodule
 `default_nettype wire

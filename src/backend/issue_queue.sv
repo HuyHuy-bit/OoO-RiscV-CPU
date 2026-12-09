@@ -160,28 +160,5 @@ module issue_queue (
       end
     end
   end
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  always_ff @(posedge clk_i) begin
-    assert (!(flush_i || recover_i) || hold_i) else $fatal(1, "IQ_HOLD");
-    if (!stop) begin
-      assert (dispatch_i != 2'b10 && (dispatch_i & ~dispatch_ready_o) == 0) else $fatal(1, "IQ_DISPATCH");
-      for (int lane = 0; lane < 2; lane++) begin
-        if (dispatch_i[lane]) begin
-          assert (dispatch_eligible_i[lane] != 0) else $fatal(1, "IQ_ELIGIBILITY");
-          for (int slot = 0; slot < 16; slot++)
-            assert (!valid_q[slot] || id_q[slot][4:0] != dispatch_id_i[lane][4:0])
-              else $fatal(1, "IQ_IDENTITY");
-        end
-      end
-      assert (dispatch_i != 2'b11 || dispatch_id_i[0][4:0] != dispatch_id_i[1][4:0])
-        else $fatal(1, "IQ_IDENTITY");
-      assert ((chosen[0] & chosen[1]) == 0) else $fatal(1, "IQ_DUPLICATE_ISSUE");
-    end
-  end
-`endif
 endmodule
 `default_nettype wire

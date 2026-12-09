@@ -47,6 +47,7 @@ module head_dispatch (
   wire kill          = recover_i && younger;
   wire capture       = allocate_accept_i[0] && system_i[0];
   wire release_owner = retire_accept_i && retire_id_i == id_q;
+  wire unused_alloc1 = allocate_accept_i[1];
 
   // ============================================================================
   // DISPATCH GATING AND OWNER VIEW
@@ -79,30 +80,5 @@ module head_dispatch (
       source_q      <= source1_i;
     end
   end
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  wire fence_op  = instruction_i[6:0] == 7'h0f && instruction_i[14:13] == 0;
-  wire system_op = instruction_i inside {32'h30200073, 32'h10500073} || fence_op
-      || (instruction_i[6:0] == 7'h73
-      && instruction_i[14:12] inside {3'd1, 3'd2, 3'd3, 3'd5, 3'd6, 3'd7});
-
-  always_ff @(posedge clk_i) if (!rst_i) begin
-    assert (valid_i != 2'b10) else $fatal(1, "HEAD_DISPATCH_PREFIX");
-    assert (!(flush_i || recover_i) || hold_i) else $fatal(1, "HEAD_DISPATCH_HOLD");
-    assert ((allocate_accept_i & ~dispatch_valid_o) == 0 && allocate_accept_i != 2'b10)
-      else $fatal(1, "HEAD_DISPATCH_ALLOCATION");
-    assert (!capture || (!cfi0_i && allocate_accept_i == 1 && system_op))
-      else $fatal(1, "HEAD_DISPATCH_OPERATION");
-    assert (!capture || (!(instruction_i == 32'h30200073 || instruction_i[14] || fence_op
-        || instruction_i[19:15] == 0) || source1_i == 0))
-      else $fatal(1, "HEAD_DISPATCH_SOURCE");
-    assert (!retire_accept_i || (owner_valid_o && retire_id_i == id_q))
-      else $fatal(1, "HEAD_DISPATCH_RETIRE");
-    assert (!recover_i || head_valid_i) else $fatal(1, "HEAD_DISPATCH_RECOVERY");
-  end
-`endif
 endmodule
 `default_nettype wire

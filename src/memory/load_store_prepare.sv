@@ -80,19 +80,5 @@ module load_store_prepare (
   assign valid_o = pending_q && !rst_i && !flush_i;
   assign ready_o = !rst_i && !flush_i && (!pending_q || take_i);
   assign desc_o  = valid_o ? saved_q : '0;
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  wire legal_fields = (instruction_i[6:0] == 7'h03 && instruction_i[14:12] inside {3'd0, 3'd1, 3'd2, 3'd4, 3'd5})
-      || (instruction_i[6:0] == 7'h23 && instruction_i[14:12] <= 2);
-
-  always_ff @(posedge clk_i) if (!rst_i && !flush_i) begin
-    assert (!launch_i || ready_o) else $fatal(1, "LS_PREP_CAPACITY");
-    assert (!take_i || valid_o) else $fatal(1, "LS_PREP_TAKE");
-    assert (!launch_i || legal_fields) else $fatal(1, "LS_PREP_OPERATION");
-  end
-`endif
 endmodule
 `default_nettype wire

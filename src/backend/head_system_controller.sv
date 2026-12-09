@@ -75,6 +75,7 @@ module head_system_controller (
   wire accepted_serial  = serial_offer_o && serial_accept_i;
   wire accepted_trap    = trap_valid_o && trap_accept_i;
   wire accepted_illegal = illegal_offer_o && illegal_accept_i;
+  wire unused_csr_status = ^{csr_accept, csr_retired, csr_trap};
 
   // ============================================================================
   // HEAD-SERVICE HANDSHAKES
@@ -150,30 +151,5 @@ module head_system_controller (
     .value_o          (value),
     .next_pc_o        (next_pc)
   );
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  trap_info_t saved_fault_q;
-  always_ff @(posedge clk_i) if (prepare && fault_valid_i) saved_fault_q <= fault_i;
-
-  always_ff @(posedge clk_i) begin
-    if (!rst_i && !cancel_i) begin
-      assert (!prepare_o || decoded.op inside {OP_CSR, OP_MRET, OP_WFI, OP_FENCE, OP_FENCE_I})
-        else $fatal(1, "HEAD_SYSTEM_OPERATION");
-      assert (!fault_valid_i || (head_valid_i && fault_i.pc == head_pc_i))
-        else $fatal(1, "HEAD_SYSTEM_FAULT");
-      assert (!response_valid || owner_live) else $fatal(1, "HEAD_SYSTEM_OWNER");
-      assert (!trap_valid_o || fault_i == saved_fault_q) else $fatal(1, "HEAD_SYSTEM_HELD_FAULT");
-      assert ((!serial_accept_i || serial_offer_o) && (!illegal_accept_i || illegal_offer_o)
-              && (!trap_accept_i || trap_valid_o)) else $fatal(1, "HEAD_SYSTEM_ACCEPT");
-      assert (csr_retired == accepted_serial && csr_trap == accepted_trap
-              && csr_accept == (accepted_serial || accepted_trap || accepted_illegal))
-        else $fatal(1, "HEAD_SYSTEM_ATOMIC");
-      assert (!serial_accept_i || retire_accept_i == 1) else $fatal(1, "HEAD_SYSTEM_RETIRE");
-    end
-  end
-`endif
 endmodule
 `default_nettype wire

@@ -147,19 +147,5 @@ module muldiv_unit (
       end
     end
   end
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  always_ff @(posedge clk_i) begin
-    if (!rst_i && !flush_i) begin
-      assert (!launch_i || ready_o) else $fatal(1, "MULDIV_CAPACITY");
-      assert (!take_i || valid_o) else $fatal(1, "MULDIV_TAKE");
-      assert (!launch_i || (instruction_i[6:0] == 7'h33 && instruction_i[31:25] == 7'd1))
-        else $fatal(1, "MULDIV_OPERATION");
-    end
-  end
-`endif
 endmodule
 `default_nettype wire

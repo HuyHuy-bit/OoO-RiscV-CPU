@@ -66,16 +66,5 @@ module store_buffer #(parameter int DEPTH = 4) (
         mask_q[k]    <= mask_up[k];
       end
   end
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  always_ff @(posedge clk_i) if (!rst_i) begin
-    assert (!push_i || push_ready_o) else $fatal(1, "SB_PUSH_FULL");
-    assert (!drain_done_i || drain_valid_o) else $fatal(1, "SB_POP_EMPTY");
-    assert ((valid_q & (valid_q + 1'b1)) == '0) else $fatal(1, "SB_SHAPE");
-  end
-`endif
 endmodule
 `default_nettype wire

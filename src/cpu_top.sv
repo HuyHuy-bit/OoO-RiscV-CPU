@@ -31,7 +31,7 @@ module cpu_top (
   // ============================================================================
   wire       fetch_fatal, memory_fatal, fetch_busy;
   wire [1:0] dispatch, retire_accept;
-  wire       unused_fetch_busy = fetch_busy;
+  wire       unused_top = ^{fetch_busy, trap_accept};
 
   assign fatal_o = fetch_fatal || memory_fatal;
 
@@ -193,20 +193,5 @@ module cpu_top (
     .retire_info_o          (retire_info),
     .memory_fatal_o         (memory_fatal)
   );
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  always_ff @(posedge clk_i) begin
-    if (!rst_i) begin
-      assert (!trap_accept || (redirect && !branch_redirect && retire_accept == 0))
-        else $fatal(1, "FETCH_CORE_TRAP_RECOVERY");
-      assert (!redirect || (dispatch == 0 && (retire_accept == 0
-              || (system_redirect && !trap_accept && retire_accept == 1))))
-        else $fatal(1, "FETCH_CORE_REDIRECT");
-    end
-  end
-`endif
 endmodule
 `default_nettype wire

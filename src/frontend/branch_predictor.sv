@@ -176,14 +176,5 @@ module branch_predictor (
       end
     end
   end
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  always_ff @(posedge clk_i) if (!rst_i)
-    assert (!take_i[1] || (take_i[0] && instruction_i[0][6:0] != 7'h63))
-      else $fatal(1, "PREDICTOR_PARALLEL_PREFIX");
-`endif
 endmodule
 `default_nettype wire

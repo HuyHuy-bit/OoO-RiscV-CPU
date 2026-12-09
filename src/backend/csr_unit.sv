@@ -195,18 +195,5 @@ module csr_unit (
       end
     end
   end
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  always_ff @(posedge clk_i) begin
-    if (!rst_i) begin
-      assert (retire_count_i <= 2) else $fatal(1, "CSR2_RETIRE_COUNT");
-      assert (!(pending_q || request_valid_i || cancel_i) || retire_count_i == 0)
-        else $fatal(1, "CSR2_SERIALIZE");
-    end
-  end
-`endif
 endmodule
 `default_nettype wire

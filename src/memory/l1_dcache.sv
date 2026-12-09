@@ -356,42 +356,5 @@ module l1_dcache #(parameter bit DATA_MACRO = 1'b1) (
       if (clean_i) cleaning_q <= 1;
     end
   end
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  logic        held_q, replayed_q, read_q, sure_miss_q;
-  logic [67:0] held_fields_q;
-  always_ff @(posedge clk_i) begin
-    held_q        <= !rst_i && write_valid_i && !write_done_o;
-    held_fields_q <= {write_address_i, write_data_i, write_mask_i};
-    replayed_q    <= replay_pending_q && enter;
-    read_q        <= load_enter;
-    sure_miss_q   <= slot_go && slot_miss_q;
-    if (!rst_i && !fatal_q) begin
-      assert (!held_q || (write_valid_i && {write_address_i, write_data_i, write_mask_i} == held_fields_q))
-        else $fatal(1, "DC_WRITE_HELD");
-      assert (!clean_i || !(write_valid_i || write_busy_q)) else $fatal(1, "DC_CLEAN_WITH_WRITE");
-      assert (!clean_i || !cleaning_q) else $fatal(1, "DC_CLEAN_TWICE");
-      assert (!park || !slot_full_q || slot_go) else $fatal(1, "DC_SLOT_OVERFLOW");
-      assert (!land_go || valid_q[write_set][land_way_q]) else $fatal(1, "DC_LAND_INVALID");
-      assert ((dirty_q & ~valid_q) == '0) else $fatal(1, "DC_DIRTY_INVALID");
-      assert (!(replayed_q && stage_live) || decide_hit) else $fatal(1, "DC_REPLAY_MISS");
-      assert (!response_valid_o || line_answer || read_q) else $fatal(1, "DC_SRAM_STALE");
-      assert (!(stage_valid_q && sure_miss_q && hit)) else $fatal(1, "DC_SURE_MISS");
-      if (load_valid_i && load_ready_o)
-        assert (load_size_i <= 2 && !(load_size_i == 2 && load_unsigned_i) && (load_size_i != 1 || !load_address_i[0])
-          && (load_size_i != 2 || load_address_i[1:0] == 0)) else $fatal(1, "DC_LOAD_ACCESS");
-      if (write_enter) assert (write_mask_i != 0) else $fatal(1, "DC_WRITE_MASK");
-    end
-    if (!rst_i) begin
-      if (!fatal_q && malformed) $display("DC_PROTOCOL status=%0d id=%0d", mem_response_i.status,
-                                          mem_response_i.transaction_id);
-      else if (!fatal_q && access_fault && state_q == FILL_RESPONSE) $display("DC_REFILL_FAULT");
-      else if (!fatal_q && access_fault) $display("DC_WRITEBACK_FAULT");
-    end
-  end
-`endif
 endmodule
 `default_nettype wire

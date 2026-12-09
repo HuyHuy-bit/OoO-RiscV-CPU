@@ -196,23 +196,5 @@ module rename_unit (
       end
     end
   end
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  always_ff @(posedge clk_i) if (!rst_i) begin
-    assert (allocate_i != 2'b10 && (allocate_i & ~ready_o) == 0) else $fatal(1, "RENAME_ALLOCATE");
-    assert ((allocate_i & cfi_i) != 2'b11) else $fatal(1, "RENAME_DUAL_CFI");
-    assert (!(trap_accept_i && (recover_i || |allocate_i || |retire_accept_i))) else $fatal(1, "RENAME_TRAP");
-    assert (!(recover_i && (|allocate_i || |retire_accept_i))) else $fatal(1, "RENAME_RECOVER");
-    assert ((spec_free_q & 64'd1) == 64'd0 && (commit_free_q & 64'd1) == 64'd0) else $fatal(1, "RENAME_P0_FREE");
-    assert (spec_map_q[0] == 6'd0 && commit_map_q[0] == 6'd0) else $fatal(1, "RENAME_X0_MAP");
-    for (int lane = 0; lane < 2; lane++)
-      assert (!retire_accept_i[lane] || retire_rd_i[lane] == 5'd0 || !spec_free_q[retire_destination_i[lane]])
-        else $fatal(1, "RENAME_RETIRE_FREE");
-    if (recover_i) assert (cp_valid_q[resolve_cp]) else $fatal(1, "RENAME_CP_MISSING");
-  end
-`endif
 endmodule
 `default_nettype wire

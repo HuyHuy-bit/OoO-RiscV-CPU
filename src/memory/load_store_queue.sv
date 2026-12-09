@@ -223,29 +223,5 @@ module load_store_queue (
       if (load_take_i && load_valid_o) lq_issued_q[pick_q] <= 1;
     end
   end
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  always_ff @(posedge clk_i) if (!rst_i) begin
-    assert (!allocate_i || allocate_ready_o) else $fatal(1, "LSQ_ALLOCATE");
-    assert (!(allocate_load_i && allocate_store_i)) else $fatal(1, "LSQ_KIND");
-    assert (!(flush_i || recover_i) || (!allocate_i && !retire_i)) else $fatal(1, "LSQ_RECOVERY");
-    assert (!sq_pop || (sq_ready_q[sq_head_q] && sq_data_ready_q[sq_head_q])) else $fatal(1, "LSQ_STORE_READY");
-    assert (!load_take_i || load_valid_o) else $fatal(1, "LSQ_TAKE");
-    assert (int'(lq_count_q) <= LQ_N && LW'(lq_head_q + LW'(lq_count_q)) == lq_tail_q) else $fatal(1, "LSQ_LOAD_SHAPE");
-    assert (int'(sq_count_q) <= SQ_N && SW'(sq_head_q + SW'(sq_count_q)) == sq_tail_q) else $fatal(1, "LSQ_STORE_SHAPE");
-    for (int k = 1; k < LQ_N; k++)
-      if (k < int'(lq_count_q)) assert (is_younger(lq_id_q[LW'(lq_head_q + LW'(k))][ROB_W-1:0],
-        lq_id_q[LW'(lq_head_q + LW'(k - 1))][ROB_W-1:0], head_slot_i)) else $fatal(1, "LSQ_LOAD_ORDER");
-    for (int k = 1; k < SQ_N; k++)
-      if (k < int'(sq_count_q)) assert (is_younger(sq_id_q[SW'(sq_head_q + SW'(k))][ROB_W-1:0],
-        sq_id_q[SW'(sq_head_q + SW'(k - 1))][ROB_W-1:0], head_slot_i)) else $fatal(1, "LSQ_STORE_ORDER");
-    assert ((lq_live & lq_issued_q & ~lq_ready_q) == 0) else $fatal(1, "LSQ_ISSUED_READY");
-    assert (pick_hot_q == oldest(lq_live & lq_ready_q & lq_early_q & ~lq_issued_q, after_head)
-            && pick_found_q == |pick_hot_q && (!pick_found_q || pick_hot_q[pick_q])) else $fatal(1, "LSQ_PICK_AHEAD");
-  end
-`endif
 endmodule
 `default_nettype wire

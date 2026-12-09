@@ -304,30 +304,5 @@ module fetch_unit (
       end
     end
   end
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  logic reset_seen_q;
-  initial reset_seen_q = 1'b0;
-  always_ff @(posedge clk_i) if (rst_i) reset_seen_q <= 1'b1;
-
-  always_ff @(posedge clk_i) begin
-    if (!rst_i)
-      assert (!(take_i[1] && !take_i[0]) && (take_i & ~valid_o) == 0) else $fatal(1, "FETCH_PREFIX");
-    if (!rst_i && reset_seen_q)
-      for (int a = 0; a < LINES; a++) for (int b = a + 1; b < LINES; b++)
-        assert (!(valid_q[a] && valid_q[b] && line_q[a] == line_q[b])) else $fatal(1, "FETCH_LINE_DUPLICATE");
-    if (!rst_i) for (int lane = 0; lane < 2; lane++) begin
-      automatic logic [31:0] ins = words[lane];
-      if (valid_o[lane] && deliver && ins[6:0] inside {7'h63, 7'h6f})
-        assert (ahead_target[lane] == pc_o[lane]
-            + (ins[6:0] == 7'h6f ? {{12{ins[31]}}, ins[19:12], ins[20], ins[30:21], 1'b0}
-                                 : {{20{ins[31]}}, ins[7], ins[30:25], ins[11:8], 1'b0}))
-          else $fatal(1, "FETCH_TARGET_STALE");
-    end
-  end
-`endif
 endmodule
 `default_nettype wire

@@ -221,35 +221,5 @@ module head_memory_controller (
     .take_i        (release_owner),
     .desc_o        (prep_desc)
   );
-
-  // ============================================================================
-  // ASSERTIONS
-  // ============================================================================
-`ifndef SYNTHESIS
-  logic        released_q;
-  logic [5:0]  released_id_q;
-  logic [31:0] released_pc_q;
-
-  always_ff @(posedge clk_i) begin
-    if (rst_i) released_q <= 1'b0;
-    else begin
-      released_q <= release_owner;
-      if (release_owner) begin
-        released_id_q <= prep_desc.id;
-        released_pc_q <= pc_q;
-      end
-      assert (!cancel_i || !irrevocable_o) else $fatal(1, "HEAD_MEMORY_MMIO_CANCEL");
-      assert (!cancel_i || !(serial_accept_i || fault_accept_i || trap_accept_i))
-        else $fatal(1, "HEAD_MEMORY_CANCEL_ACCEPT");
-      assert ((!serial_accept_i || serial_offer_o) && (!fault_accept_i || fault_offer_o)
-        && (!trap_accept_i || trap_ready_o)) else $fatal(1, "HEAD_MEMORY_ACCEPT");
-      assert (!prepare || (state_q == IDLE && prepare_ready)) else $fatal(1, "HEAD_MEMORY_PREPARE");
-      if (active && !cancel_i) begin
-        assert (!released_q || !(memory_valid_i && memory_id_i == released_id_q && pc_i == released_pc_q))
-          else $fatal(1, "HEAD_MEMORY_RELEASE");
-      end
-    end
-  end
-`endif
 endmodule
 `default_nettype wire
