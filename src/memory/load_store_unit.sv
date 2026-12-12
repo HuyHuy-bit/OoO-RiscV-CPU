@@ -37,14 +37,15 @@ module load_store_unit (
 
   // allocation and head view
   output wire        allocate_ready_o,
+  output wire        issue_ready_o,
   output wire        head_memory_o,
   output wire [31:0] head_instruction_o,
   output wire [11:0] head_sources_o,
   // completion
-  output wire        complete_valid_o,
+  output wire        complete_valid_o, complete_fault_o,
   output wire [5:0]  complete_id_o,
   output wire [5:0]  complete_destination_o,
-  output wire [31:0] complete_rd_value_o,
+  output wire [31:0] complete_value_o, // load value or faulting byte address
   // status and store buffer
   output wire        busy_o, fatal_o,
   output wire        store_buffer_full_o, store_buffer_pending_o,
@@ -89,7 +90,7 @@ module load_store_unit (
   // ============================================================================
   // ADDRESS GENERATION AND DESCRIPTOR UPDATE
   // ============================================================================
-  wire      generated, unused_ready;
+  wire      generated;
   ls_desc_t agu_desc;
 
   load_store_prepare agu (
@@ -97,7 +98,7 @@ module load_store_unit (
     .rst_i         (rst_i),
     .flush_i       (flush_i),
     .launch_i      (issue_i),
-    .ready_o       (unused_ready),
+    .ready_o       (issue_ready_o),
     .id_i          (issue_id_i),
     .instruction_i (issue_instruction_i),
     .source1_i     (source1_i),
@@ -106,7 +107,7 @@ module load_store_unit (
     .take_i        (generated),
     .desc_o        (agu_desc)
   );
-  wire unused_agu = ^{unused_ready, agu_desc.uncached, agu_desc.fault, agu_desc.cause};
+  wire unused_agu = ^{agu_desc.uncached, agu_desc.fault, agu_desc.cause};
 
   always_ff @(posedge clk_i) begin
     if (allocate_i[0]) begin
@@ -240,13 +241,13 @@ module load_store_unit (
   assign engine_take = complete_take_i && engine_valid && !forward_valid_q;
 
   logic        kill_q;
-  logic [1:0]  entry_valid_q, entry_done_q;
+  logic [1:0]  entry_valid_q, entry_done_q, entry_fault_q;
   logic [5:0]  entry_id_q [2];
   logic [5:0]  entry_destination_q [2];
   logic [3:0]  dc_tag_q, entry_tag_q [2];
   logic [31:0] entry_data_q [2];
 
-  wire dc_ready, dc_response, dc_busy, stores_drained, sb_ready, sb_drain;
+  wire dc_ready, dc_response, dc_fault, dc_busy, stores_drained, sb_ready, sb_drain;
   wire sb_write_done;
   wire [31:0] sb_write_address, sb_write_data;
   wire [3:0]  sb_write_mask, dc_tag;
@@ -302,6 +303,7 @@ module load_store_unit (
     .mem_response_i       (response_i),
     .load_ready_o         (dc_ready),
     .response_valid_o     (dc_response),
+    .response_fault_o     (dc_fault),
     .response_id_o        (dc_tag),
     .response_data_o      (dc_data),
     .write_done_o         (sb_write_done),
@@ -328,8 +330,9 @@ module load_store_unit (
       end else if (entry_valid_q[e] && (killed(entry_id_q[e][4:0]) || (engine_take && pick == 1'(e))))
         entry_valid_q[e] <= 0;
       else if (dc_response && entry_valid_q[e] && !entry_done_q[e] && dc_tag == entry_tag_q[e]) begin
-        entry_done_q[e] <= 1;
-        entry_data_q[e] <= dc_data;
+        entry_done_q[e]  <= 1;
+        entry_fault_q[e] <= dc_fault;
+        entry_data_q[e]  <= dc_data;
       end
   end
 
@@ -348,9 +351,11 @@ module load_store_unit (
 
   assign busy_o                 = !rst_i && (engine_busy || forward_valid_q || owner_q != IDLE || generated);
   assign complete_valid_o       = engine_valid || forward_valid_q;
+  assign complete_fault_o       = engine_valid && !forward_valid_q && entry_fault_q[pick];
   assign complete_id_o          = forward_valid_q ? forward_id_q : engine_id;
   assign complete_destination_o = forward_valid_q ? forward_destination_q : engine_destination;
   wire [31:0] complete_data     = forward_valid_q ? forward_data_q : engine_data;
-  assign complete_rd_value_o    = (complete_valid_o && complete_destination_o != 0) ? complete_data : 32'd0;
+  assign complete_value_o       = complete_valid_o && (complete_fault_o || complete_destination_o != 0)
+                                  ? complete_data : 32'd0;
 endmodule
 `default_nettype wire

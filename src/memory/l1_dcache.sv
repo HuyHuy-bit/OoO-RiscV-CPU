@@ -24,9 +24,9 @@ module l1_dcache #(parameter bit DATA_MACRO = 1'b1) (
 
   // load result
   output wire                             load_ready_o,
-  output wire                             response_valid_o,
+  output wire                             response_valid_o, response_fault_o,
   output wire [3:0]                       response_id_o,
-  output logic [31:0]                     response_data_o,
+  output logic [31:0]                     response_data_o, // load value or faulting byte address
   // write, clean, and fault status
   output wire                             write_done_o,
   output wire                             clean_done_o,
@@ -57,8 +57,8 @@ module l1_dcache #(parameter bit DATA_MACRO = 1'b1) (
     logic        unsigned_load;
   } access_t;
 
-  typedef enum logic [2:0] {
-    IDLE, CLEAN_SCAN, CLEAN_READ, WB_REQUEST, WB_RESPONSE, FILL_REQUEST, FILL_RESPONSE, INSTALL
+  typedef enum logic [3:0] {
+    IDLE, CLEAN_SCAN, CLEAN_READ, WB_REQUEST, WB_RESPONSE, FILL_REQUEST, FILL_RESPONSE, INSTALL, LOAD_FAULT
   } state_e;
 
   state_e state_q;
@@ -67,7 +67,7 @@ module l1_dcache #(parameter bit DATA_MACRO = 1'b1) (
   logic [SETS-1:0]                         lru_q;
   access_t stage_q, slot_q, target_q;
   logic stage_valid_q, stage_slot_q, slot_full_q, slot_miss_q, target_live_q, replay_pending_q, install_last_q;
-  logic miss_way_q;
+  logic miss_way_q, victim_valid_q;
   logic write_busy_q, land_valid_q, land_way_q;
   logic [26:0]  writeback_line_q;
   logic [255:0] line_q, victim_q;
@@ -91,7 +91,7 @@ module l1_dcache #(parameter bit DATA_MACRO = 1'b1) (
   wire drain_busy = copy_pending_q || writeback_pending_q;
   wire write_force = wait_q == $bits(wait_q)'(WRITE_WAIT_LIMIT);
   wire base = !slot_full_q && !(stage_valid_q && (admit_busy || stage_slot_q)) && !replay_pending_q && !cleaning_q
-    && !fatal_q;
+    && state_q != LOAD_FAULT && !fatal_q;
   wire write_enter = write_valid_i && !write_busy_q && base;
   wire slot_go     = slot_full_q && !replay_pending_q && !admit_busy && (slot_miss_q || !write_force);
   assign load_ready_o = base && !write_enter && !write_force;
@@ -144,13 +144,19 @@ module l1_dcache #(parameter bit DATA_MACRO = 1'b1) (
     : ({32{hit_way[0]}} & sram_dout0) | ({32{hit_way[1]}} & sram_dout1);
   wire [31:0] shifted = hit_word >> {stage_q.address[1:0], 3'b000};
 
-  assign response_valid_o = decide_hit && !stage_q.write && !fatal_q;
-  assign response_id_o    = stage_q.id;
-  always_comb case (stage_q.size)
-    2'd0:    response_data_o = {{24{!stage_q.unsigned_load && shifted[7]}}, shifted[7:0]};
-    2'd1:    response_data_o = {{16{!stage_q.unsigned_load && shifted[15]}}, shifted[15:0]};
-    default: response_data_o = shifted;
-  endcase
+  // Let an in-flight hit use the response port before reporting the failed refill.
+  wire finish_fault = state_q == LOAD_FAULT && !stage_valid_q;
+  assign response_fault_o = finish_fault && target_live_q && !kill_i && !fatal_q;
+  assign response_valid_o = response_fault_o || (decide_hit && !stage_q.write && !fatal_q);
+  assign response_id_o    = response_fault_o ? target_q.id : stage_q.id;
+  always_comb begin
+    if (response_fault_o) response_data_o = target_q.address;
+    else case (stage_q.size)
+      2'd0:    response_data_o = {{24{!stage_q.unsigned_load && shifted[7]}}, shifted[7:0]};
+      2'd1:    response_data_o = {{16{!stage_q.unsigned_load && shifted[15]}}, shifted[15:0]};
+      default: response_data_o = shifted;
+    endcase
+  end
 
   // ============================================================================
   // SRAM PORT SEQUENCING
@@ -216,6 +222,7 @@ module l1_dcache #(parameter bit DATA_MACRO = 1'b1) (
     || ((state_q == WB_RESPONSE || mem_response_i.status != MEM_STATUS_OK) && mem_response_i.line_read_data != 0));
   wire responded    = mem_response_valid_i && waiting && !malformed;
   wire access_fault = responded && mem_response_i.status == MEM_STATUS_ACCESS_FAULT;
+  wire load_fault   = access_fault && state_q == FILL_RESPONSE && !target_q.write;
   wire response_ok  = responded && !access_fault;
 
   always_comb begin
@@ -267,7 +274,7 @@ module l1_dcache #(parameter bit DATA_MACRO = 1'b1) (
       if (!slot_full_q || slot_go) begin
         slot_q      <= stage_q;
         slot_miss_q <= !hit && !install_race && !install_go;
-      end else if (install_go) slot_miss_q <= 0;
+      end else if (install_go || finish_fault) slot_miss_q <= 0;
       slot_full_q      <= park || (slot_full_q && !slot_go && !(kill_i && !slot_q.write));
       replay_pending_q <= install_go && target_live_q && !(kill_i && !target_q.write);
       install_last_q   <= install_go;
@@ -313,11 +320,12 @@ module l1_dcache #(parameter bit DATA_MACRO = 1'b1) (
       end
 
       if (responded) transaction_q <= transaction_q + 1'b1;
-      if (malformed || access_fault) fatal_q <= 1;
+      if (malformed || (access_fault && !load_fault)) fatal_q <= 1;
       clean_done_q <= 0;
       case (state_q)
         IDLE:
           if (start_miss) begin
+            victim_valid_q      <= way_valid[victim_way];
             writeback_pending_q <= dirty_q[stage_set][victim_way];
             state_q <= FILL_REQUEST;
           end else if (clean_start) begin
@@ -337,9 +345,19 @@ module l1_dcache #(parameter bit DATA_MACRO = 1'b1) (
           state_q             <= IDLE;
         end
         FILL_REQUEST: if (mem_request_ready_i && !copy_pending_q) state_q <= FILL_RESPONSE;
-        FILL_RESPONSE: if (response_ok) begin
-          line_q  <= mem_response_i.line_read_data;
-          state_q <= INSTALL;
+        FILL_RESPONSE: begin
+          if (load_fault) state_q <= LOAD_FAULT;
+          else if (response_ok) begin
+            line_q  <= mem_response_i.line_read_data;
+            state_q <= INSTALL;
+          end
+        end
+        LOAD_FAULT: if (finish_fault) begin
+          // No new line was installed, so the victim still owns its SRAM words.
+          valid_q[target_set][miss_way_q] <= victim_valid_q;
+          dirty_q[target_set][miss_way_q] <= writeback_pending_q;
+          writeback_pending_q <= 0;
+          state_q <= IDLE;
         end
         INSTALL: if (install_go) state_q <= writeback_pending_q ? WB_REQUEST : IDLE;
         default: state_q <= IDLE;

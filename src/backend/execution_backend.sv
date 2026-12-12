@@ -123,11 +123,11 @@ module execution_backend (
   wire [1:0][63:0] payload;
   wire [1:0][31:0] executable_instruction;
   complete_t [1:0] producer_complete;
-  wire alu1_valid, lsu_issue, lsu_complete, lsu_allocate_ready, lsu_head_memory;
-  wire alu1_ready, memory_issue, memory_complete, muldiv_issue, muldiv_valid, muldiv_ready;
+  wire alu1_valid, lsu_complete, lsu_fault, lsu_allocate_ready, lsu_head_memory;
+  wire alu1_ready, memory_ready, memory_issue, memory_complete, muldiv_issue, muldiv_valid, muldiv_ready;
   wire [5:0]  alu1_id, lsu_complete_id, muldiv_id;
   wire [5:0]  lsu_complete_destination;
-  wire [31:0] alu1_rd_value, muldiv_rd_value, lsu_rd_value;
+  wire [31:0] alu1_rd_value, muldiv_rd_value, lsu_value;
 
   // ----------------------------------------------------------------------------
   // execute-stage and waiting-packet storage
@@ -161,13 +161,13 @@ module execution_backend (
   wire recover_hold = (recover_pending && !head_owned) || branch_recover;
 
   assign held[0]       = held0 && !producer_complete[0].trap;
-  assign held[3]       = memory_complete;
+  assign held[3]       = memory_complete && !lsu_fault;
   assign early_data[0] = early_result[0];
   assign early_data[1] = early_result[1];
   assign early_data[2] = producer_complete[0].rd_value;
   assign early_data[3] = alu1_rd_value;
   assign early_data[4] = muldiv_rd_value;
-  assign early_data[5] = lsu_rd_value;
+  assign early_data[5] = lsu_value;
   assign early_valid_all[1:0]   = early_valid;
   assign early_destination[1:0] = {stage_destination_q[1], stage_destination_q[0]};
 
@@ -192,17 +192,27 @@ module execution_backend (
         || !(issue_payload[1][6:0] inside {7'h03, 7'h23} || (issue_payload[1][6:0] == 7'h33 && issue_payload[1][31:25] == 7'h01)));
   end
 
-  assign memory_issue        = launch[1] && stage_payload_q[1][6:0] inside {7'h03, 7'h23};
-  assign muldiv_issue        = launch[1] && stage_payload_q[1][6:0] == 7'h33 && stage_payload_q[1][31:25] == 7'h01;
-  assign lsu_issue           = memory_issue || muldiv_issue;
+  // Port one waits only for the unit that will take the current instruction.
+  wire stage_memory = stage_payload_q[1][6:0] inside {7'h03, 7'h23};
+  wire stage_muldiv = stage_payload_q[1][6:0] == 7'h33 && stage_payload_q[1][31:25] == 7'h01;
+  assign producer_ready[1]   = stage_memory ? memory_ready : stage_muldiv ? muldiv_ready : alu1_ready;
+  assign memory_issue        = launch[1] && stage_memory;
+  assign muldiv_issue        = launch[1] && stage_muldiv;
   assign lsu_complete        = memory_complete || muldiv_valid;
   assign completion_valid[1] = alu1_valid || lsu_complete;
   assign completion_id[1]    = memory_complete ? lsu_complete_id : muldiv_valid ? muldiv_id : alu1_id;
-  assign producer_complete[1] = '{
-    rd_value: memory_complete ? lsu_rd_value : muldiv_valid ? muldiv_rd_value : alu1_rd_value,
-    default: '0
-  };
-  assign producer_ready[1] = alu1_ready && muldiv_ready;
+
+  // A cached load fault follows its ROB entry through retirement or recovery.
+  always_comb begin
+    producer_complete[1] = '0;
+    if (lsu_fault) begin
+      producer_complete[1].trap       = 1;
+      producer_complete[1].trap_cause = CAUSE_LOAD_ACCESS_FAULT[3:0];
+      producer_complete[1].trap_value = lsu_value;
+    end else begin
+      producer_complete[1].rd_value = memory_complete ? lsu_value : muldiv_valid ? muldiv_rd_value : alu1_rd_value;
+    end
+  end
 
   // ----------------------------------------------------------------------------
   // frontend fault metadata
@@ -386,7 +396,7 @@ module execution_backend (
     .clk_i         (clk_i),
     .rst_i         (rst_i),
     .flush_i       (producer_flush || cancel_alu1),
-    .launch_i      (launch[1] && !lsu_issue),
+    .launch_i      (launch[1] && !stage_memory && !stage_muldiv),
     .ready_o       (alu1_ready),
     .id_i          (stage_id_q[1]),
     .instruction_i (stage_payload_q[1][31:0]),
@@ -587,6 +597,7 @@ module execution_backend (
     .allocate_instruction_i (instruction_i[0]),
     .allocate_sources_i     ({rename_source2, rename_source1}),
     .issue_i                (memory_issue),
+    .issue_ready_o          (memory_ready),
     .issue_id_i             (stage_id_q[1]),
     .issue_destination_i    (stage_destination_q[1]),
     .issue_instruction_i    (stage_payload_q[1][31:0]),
@@ -605,9 +616,10 @@ module execution_backend (
     .committed_data_i       (head_committed_data),
     .committed_mask_i       (head_committed_mask),
     .complete_valid_o       (memory_complete),
+    .complete_fault_o       (lsu_fault),
     .complete_id_o          (lsu_complete_id),
     .complete_destination_o (lsu_complete_destination),
-    .complete_rd_value_o    (lsu_rd_value),
+    .complete_value_o       (lsu_value),
     .complete_take_i        (completion_accept[1] && memory_complete),
     .busy_o                 (lsu_busy),
     .fatal_o                (lsu_fatal),

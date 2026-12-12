@@ -22,7 +22,7 @@ module tb_l1_dcache;
   logic        mem_request_ready_i, mem_response_valid_i;
   mem_response_t mem_response_i;
 
-  wire         load_ready_o, response_valid_o, write_done_o, clean_done_o, busy_o, fatal_o;
+  wire         load_ready_o, response_valid_o, response_fault_o, write_done_o, clean_done_o, busy_o, fatal_o;
   wire [3:0]   response_id_o;
   wire [31:0]  response_data_o;
   wire         mem_request_valid_o, mem_response_ready_o;
@@ -67,6 +67,7 @@ module tb_l1_dcache;
     .mem_response_i       (mem_response_i),
     .load_ready_o         (load_ready_o),
     .response_valid_o     (response_valid_o),
+    .response_fault_o     (response_fault_o),
     .response_id_o        (response_id_o),
     .response_data_o      (response_data_o),
     .write_done_o         (write_done_o),
@@ -232,7 +233,7 @@ module tb_l1_dcache;
     wait_cyc = 0;
     while (!seen_resp) begin
       if (response_valid_o) begin
-        if (response_id_o !== id || response_data_o !== expected)
+        if (response_fault_o || response_id_o !== id || response_data_o !== expected)
           $fatal(1, "FAIL: load mismatch addr=0x%08x sz=%0d u=%b id=%0d/%0d got=0x%08x exp=0x%08x",
                  addr, size, unsig, response_id_o, id, response_data_o, expected);
         seen_resp = 1'b1;
@@ -552,21 +553,37 @@ module tb_l1_dcache;
     end
 
     // --------------------------------------------------------------------------
-    // 7. Refill access-fault triggers fatal_o, and reset recovers cleanly
+    // 7. A failed load returns its byte address and can retry without reset.
     inject_fault_en = 1'b1;
     while (!load_ready_o) @(negedge clk);
     load_valid_i    = 1'b1;
     load_id_i       = 4'd12;
-    load_address_i  = 32'h00000c00; // cold line miss address 0x0c00
+    load_address_i  = 32'h00000c04;
     load_size_i     = 2'd2;
     load_unsigned_i = 1'b0;
     @(negedge clk);
     load_valid_i = 1'b0;
+    repeat (40) begin
+      if (response_valid_o || fatal_o) break;
+      @(negedge clk);
+    end
+    if (fatal_o || !response_valid_o || !response_fault_o ||
+        response_id_o !== load_id_i || response_data_o !== load_address_i)
+      $fatal(1, "FAIL: missing or incorrect load access fault");
+    @(negedge clk);
+    inject_fault_en = 1'b0;
+    do_load(4'd12, 32'h00000c04, 2'd2, 1'b0);
+
+    // A committed store has no ROB entry left to trap.
+    inject_fault_en = 1'b1;
+    write_valid_i   = 1'b1;
+    write_address_i = 32'h00000e00;
+    write_mask_i    = 4'hf;
     begin
       int wait_cyc;
       wait_cyc = 0;
       while (!fatal_o) begin
-        if (wait_cyc > 40) $fatal(1, "FAIL: fatal_o did not assert on MEM_STATUS_ACCESS_FAULT");
+        if (wait_cyc > 40) $fatal(1, "FAIL: committed store refill fault did not assert fatal_o");
         @(negedge clk);
         wait_cyc++;
       end
